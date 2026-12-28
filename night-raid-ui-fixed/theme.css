@@ -1,0 +1,7 @@
+/* Night Raid look for the older screens: warm black and amber in place of navy and cyan. */
+[class*="bg-slate-9"],[class*="bg-slate-8"],[class*="bg-[#0"],[class*="bg-[#1"]:not([class*="bg-[#17120d"]){background-color:#1d160eee!important}
+[class*="bg-slate-7"]{background-color:#3a2c1a!important}
+[class*="bg-cyan-"],[class*="bg-emerald-6"],[class*="bg-emerald-5"]{background-color:#fbbf24!important;color:#17120d!important}
+[class*="border-slate-"],[class*="border-cyan-"],[class*="border-emerald-"]{border-color:#fbbf2455!important}
+[class*="text-cyan-"],[class*="text-emerald-"]{color:#fcd34d!important}
+[data-overlay-container]>div{min-height:100dvh;justify-content:center}

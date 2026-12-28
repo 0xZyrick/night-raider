@@ -61,13 +61,13 @@ export const CONFIG = {
     group: 'Camera',
   },
   cameraY: {
-    value: 17.8,
+    value: 21.5,
     type: 'number',
     label: 'Camera Y',
     group: 'Camera',
   },
   cameraZ: {
-    value: 7.9,
+    value: 9.5,
     type: 'number',
     label: 'Camera Z',
     group: 'Camera',

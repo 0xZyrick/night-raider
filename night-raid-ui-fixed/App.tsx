@@ -1,3 +1,6 @@
+import {Practice} from './Practice';
+import {Result} from './Result';
+import {Builder} from './Builder';
 // tslint:disable
 /* eslint-disable */
 import {
@@ -858,6 +861,7 @@ export default function App() {
     setRaidVault(v);
     setPotOpen(false);
     startRun(1, 0, 'raid');
+    return true;
   };
 
   const startRaid = () => {
@@ -865,8 +869,7 @@ export default function App() {
     setRaidPot('');
     const v = decodeVault(raidCode);
     if (!v) {
-      showToast('That vault code is not valid.', 'danger');
-      return;
+      return false;
     }
     setRaidVault(v);
     startRun(1, 0, 'raid');
@@ -978,7 +981,7 @@ export default function App() {
       )}
 
       {/* Compact AAA Tactical Top HUD Header (zero overflow at 360px, Menu reserved top-right) */}
-      {gameState.status === 'PLAYING' && !isCinematicActive && (playMode === 'builder_edit' || playMode === 'raider_trial') && (
+      {gameState.status === 'PLAYING' && !isCinematicActive && playMode === 'raider_trial' && (
         <header className="w-full max-w-full overflow-x-hidden flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 px-2 sm:px-3 py-1.5 bg-[#090f1d]/95 border-b border-slate-700/80 z-30 shrink-0 shadow-md">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             {/* Threat status: CALM → SUSPICIOUS → ALARM (was computed but never shown) */}
@@ -1090,77 +1093,28 @@ export default function App() {
         </header>
       )}
 
-      {/* Vault Builder panel: bottom-docked, tools grouped, one next step */}
-      {gameState.status === 'PLAYING' && playMode === 'builder_edit' && !isGameMenuOpen && (
-        <div className="order-last w-full max-h-[45dvh] overflow-y-auto touch-auto bg-[#0f172a] border-t border-slate-700 p-2 z-20 shrink-0 flex flex-col gap-2 text-xs">
-          <p className="font-bold text-white" aria-live="polite">
-            {!builderValidation.valid
-              ? `Step 1 of 3, build: ${builderValidation.reason}`
-              : !isCustomVerified
-                ? 'Step 2 of 3: beat your own vault to prove it can be won.'
-                : 'Step 3 of 3: verified. Send raiders against it.'}
-          </p>
-          {isCustomVerified && shareText && (
-            <input readOnly aria-label="Vault link" value={shareText} onFocus={(e) => e.target.select()} className="w-full rounded-lg bg-slate-800 text-white p-2" />
-          )}
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {BUILDER_GROUPS.map((g) => (
-              <div key={g.name} role="group" aria-label={g.name} className="flex flex-wrap items-center gap-1">
-                <span className="text-slate-400 mr-1">{g.name}</span>
-                {g.tools.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    aria-pressed={builderTool === t.id}
-                    onClick={() => {
-                      gameAudio.playCrispClick();
-                      setBuilderTool(t.id);
-                    }}
-                    className={`min-h-[40px] px-3 rounded-lg font-bold ${builderTool === t.id ? 'bg-cyan-300 text-slate-950' : 'bg-slate-800 text-slate-100'}`}>
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-          <p className="text-slate-300">
-            {BUILDER_GROUPS.flatMap((g) => g.tools).find((t) => t.id === builderTool)?.hint} Tap to place, tap again to remove, drag to paint.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-slate-400">
-              Building{' '}
-              <select
-                value={customVault.buildingTheme}
-                onChange={(e) => handleChangeBuildingTheme(e.target.value as Parameters<typeof handleChangeBuildingTheme>[0])}
-                className="min-h-[40px] rounded-lg bg-slate-800 text-white px-2">
-                {BUILDING_THEME_ORDER.map((tid) => (
-                  <option key={tid} value={tid}>{BUILDING_STYLES[tid].shortLabel}</option>
-                ))}
-              </select>
-            </label>
-            <span className="flex-1" />
-            {isCustomVerified && (
-              <button type="button" onClick={shareVault} className="min-h-[44px] px-4 rounded-lg bg-cyan-300 text-slate-950 font-bold">
-                Share vault
-              </button>
-            )}
-            {isCustomVerified && (
-              <button type="button" onClick={() => setPotOpen(true)} className="min-h-[44px] px-4 rounded-lg bg-cyan-300 text-slate-950 font-bold">
-                Put a pot on it
-              </button>
-            )}
-            <button type="button" onClick={handleQuitToMenu} className="min-h-[44px] px-4 rounded-lg border border-slate-600 text-slate-200 font-bold">
-              Exit builder
-            </button>
-            <button
-              type="button"
-              onClick={isCustomVerified ? handleLaunchRaiderTrial : handleStartVerifyRun}
-              disabled={!builderValidation.valid}
-              className="min-h-[44px] px-5 rounded-lg bg-amber-400 text-slate-950 font-bold disabled:opacity-40">
-              {isCustomVerified ? 'Send raiders' : 'Test run my vault'}
-            </button>
-          </div>
-        </div>
+      {gameState.status === 'PLAYING' && playMode === 'builder_edit' && !isGameMenuOpen && !potOpen && (
+        <Builder
+          tools={BUILDER_GROUPS.flatMap((g) => g.tools)}
+          tool={builderTool}
+          tiles={customVault.tiles}
+          verified={isCustomVerified}
+          problem={builderValidation.valid ? null : builderValidation.reason}
+          theme={customVault.buildingTheme}
+          themes={BUILDING_THEME_ORDER.map((id) => ({id, label: BUILDING_STYLES[id].shortLabel}))}
+          onTool={(id) => { gameAudio.playCrispClick(); setBuilderTool(id as BuilderTool); }}
+          onTheme={(id) => handleChangeBuildingTheme(id as Parameters<typeof handleChangeBuildingTheme>[0])}
+          onTest={handleStartVerifyRun}
+          onPublish={() => setPotOpen(true)}
+          onClear={() => {
+            setCustomVault((v) => {
+              const tiles = v.tiles.map((t) => (t === 'wall' || t === 'start' || t === 'exit' ? t : 'floor'));
+              return {...v, tiles, guards: [], checksum: computeVaultChecksum(tiles, v.cols, v.rows)};
+            });
+          }}
+          onExit={handleQuitToMenu}
+          onShare={shareVault}
+        />
       )}
 
       {/* Main 3D Viewport Wrapper */}
@@ -1422,117 +1376,19 @@ export default function App() {
 
       {/* AAA START Screen with Campaign Stage Progression Dossier */}
       {gameState.status === 'START' && practiceOpen && !autoStartPending && !isHowToPlayOpen && (
-        <MenuOverlay
-          tone="neutral"
-          zIndex={40}
-          backdropClassName="bg-[#050912]/82 backdrop-blur-[3px]">
-          <div className="w-full max-w-lg max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col items-center bg-[#0f172a] border-2 border-amber-500/60 rounded-2xl p-5 [@media(max-height:450px)]:p-3 gap-3 [@media(max-height:450px)]:gap-1.5 shadow-2xl">
-            <div className="[@media(max-height:450px)]:hidden flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[10px] font-bold tracking-widest uppercase">
-              <Gamepad size={13} />
-              Tactical Noir Stealth · 3-Stage Heist
-            </div>
-            <h1
-              className="text-3xl sm:text-4xl [@media(max-height:450px)]:text-2xl leading-tight font-bold text-amber-400 tracking-wider uppercase text-center"
-              style={{fontFamily: THEME.fontDisplay}}>
-              {getConfig('title')}
-            </h1>
-            <p className="text-slate-300 text-xs sm:text-sm text-center">
-              Neutralize isolated patrols silently — but if another guard sees you, you get <strong className="text-rose-300">BUSTED</strong>.
-            </p>
-
-            {/* Interactive 3-Vault Campaign Progression Selector */}
-            <div className="[@media(max-height:450px)]:hidden w-full grid grid-cols-3 gap-2">
-              {CAMPAIGN_VAULTS.map((vault, i) => {
-                const num = i + 1;
-                const active = selectedStage === num;
-                const cleared = completedStages.includes(num);
-                return (
-                  <button
-                    key={vault.id}
-                    type="button"
-                    onClick={() => {
-                      gameAudio.playCrispClick();
-                      setSelectedStage(num);
-                    }}
-                    className={`rounded-xl p-2 border text-left transition-all ${
-                      active
-                        ? 'bg-amber-500/20 border-amber-400 ring-1 ring-amber-400/50'
-                        : 'bg-slate-900/90 border-slate-700 hover:border-slate-500'
-                    }`}>
-                    <div className="flex items-center justify-between text-[10px] font-bold mb-0.5">
-                      <span className="text-amber-300">0{num}</span>
-                      {cleared ? (
-                        <span className="text-emerald-400">OK</span>
-                      ) : (
-                        <span className="text-slate-500">{vault.difficulty}</span>
-                      )}
-                    </div>
-                    <div className="text-[11px] font-bold text-white truncate">
-                      {vault.name}
-                    </div>
-                    <div
-                      className={`mt-1 inline-block px-1.5 py-0.5 rounded text-[9px] font-bold border ${getBuildingStyle(vault.buildingTheme).badgeClass}`}>
-                      {getBuildingStyle(vault.buildingTheme).shortLabel}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2">
-              <button
-                ref={startButtonRef}
-                type="button"
-                data-testid="start-button"
-                onClick={() => (paidRef.current ? (handleQuitToMenu(), setPotOpen(true)) : handleTryLevelAgain())}
-                className="w-full min-h-[48px] px-4 py-2.5 [@media(max-height:450px)]:py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-base sm:text-lg [@media(max-height:450px)]:text-sm flex items-center justify-center gap-2 shadow-lg">
-                <Play size={20} />
-                Play {CAMPAIGN_VAULTS[selectedStage - 1]?.name}
-              </button>
-              <button
-                type="button"
-                onClick={openBuilder}
-                className="w-full min-h-[48px] px-4 py-2.5 [@media(max-height:450px)]:py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-base sm:text-lg [@media(max-height:450px)]:text-sm flex items-center justify-center gap-2 shadow-lg">
-                <Trophy size={18} />
-                Build your own vault
-              </button>
-            <div className="w-full flex gap-2">
-              <input
-                value={raidCode}
-                onChange={(e) => setRaidCode(e.target.value)}
-                onKeyDown={(e) => e.stopPropagation()}
-                placeholder="Paste a friend's vault link"
-                aria-label="Vault link"
-                className="min-w-0 flex-1 min-h-[44px] rounded-lg bg-slate-800 text-white px-3 text-sm"
-              />
-              <button type="button" onClick={startRaid} disabled={!raidCode} className="min-h-[44px] px-4 rounded-lg bg-cyan-300 text-slate-950 font-bold disabled:opacity-40">
-                Raid it
-              </button>
-            </div>
-            <button type="button" onClick={() => setPracticeOpen(false)} className="w-full min-h-[44px] rounded-lg border border-cyan-300 text-cyan-200 font-bold">
-              Back to vault board
-            </button>
-            </div>
-
-            <div className="w-full grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setIsHowToPlayOpen(true)}
-                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2">
-                <Info size={16} />
-                How to play
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsSettingsOpen(true)}
-                className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2">
-                <SettingsIcon size={16} />
-                Settings
-              </button>
-            </div>
-
-          </div>
-        </MenuOverlay>
+        <Practice
+          levels={CAMPAIGN_VAULTS.map((v, i) => ({
+            id: v.id, name: v.name, difficulty: `Level ${i + 1}`, cleared: completedStages.includes(i + 1),
+            place: getBuildingStyle(v.buildingTheme).shortLabel,
+          }))}
+          selected={selectedStage}
+          onSelect={setSelectedStage}
+          onPlay={() => (paidRef.current ? (handleQuitToMenu(), setPracticeOpen(false)) : handleTryLevelAgain())}
+          playRef={startButtonRef}
+          onBack={() => setPracticeOpen(false)}
+          onHowTo={() => setIsHowToPlayOpen(true)}
+          onSettings={() => setIsSettingsOpen(true)}
+        />
       )}
 
       {/* LEVEL COMPLETE / Mission Debrief Screen (Vaults 1 & 2) */}
@@ -1753,70 +1609,37 @@ export default function App() {
         <PotPanel
           vaultCode={playMode === 'builder_edit' && gameState.status === 'PLAYING' && isCustomVerified ? encodeVault(customVault) : null}
           onRaid={startPaidRaid}
+          link={raidCode}
+          onLinkChange={setRaidCode}
+          onLinkRaid={startRaid}
           onClose={() => setPotOpen(false)}
-          onBuild={() => { setPotOpen(false); startRun(1, 0, 'builder_edit'); }}
+          onBuild={() => { setPotOpen(false); handleChangeBuildingTheme(CAMPAIGN_VAULTS[0].buildingTheme); startRun(1, 0, 'builder_edit'); }}
           onPractice={() => { setPotOpen(false); setPracticeOpen(true); }}
         />
       )}
 
       {gameState.status === 'GAME_OVER' && (
         <MenuOverlay
-          tone="danger"
+          tone={raidWon ? 'victory' : 'danger'}
           zIndex={45}
-          backdropClassName="bg-red-950/55 backdrop-blur-[2px]">
-          <div className="w-full max-w-md max-h-[calc(100dvh-16px)] overflow-y-auto flex flex-col items-center bg-[#18101c]/92 border-2 border-rose-500/75 rounded-2xl p-5 [@media(max-height:450px)]:p-3 gap-3 shadow-2xl">
-            <h2
-              className="text-3xl sm:text-4xl [@media(max-height:450px)]:text-2xl font-bold text-rose-400 uppercase tracking-wider"
-              style={{fontFamily: THEME.fontDisplay}}>
-              {raidWon
-                ? 'Vault cracked!'
-                : playMode === 'raid' && timeLeft === 0
-                  ? "Time's up"
-                  : missionSummary?.bustedReason?.includes('BUSTED')
-                ? 'BUSTED!'
-                : 'Compromised!'}
-            </h2>
-            <p className="text-rose-100 text-xs sm:text-sm text-center font-semibold">
-              {raidWon
-                ? `Escaped in ${Math.round(elapsedRef.current)}s.`
-                : missionSummary?.bustedReason ?? 'Your infiltration was compromised.'}
-            </p>
-            <div className="w-full flex items-center justify-around text-xs bg-slate-950/60 px-3 py-2 rounded-xl border border-rose-500/30">
-              <span>Score: <strong className="text-amber-300">{gameState.score}</strong></span>
-              <span>Loot: <strong className="text-yellow-300">{hud.lootCollected}/{hud.lootTotal}</strong></span>
-              <span>Coins: <strong className="text-yellow-300">${practiceCoins}</strong></span>
-            </div>
+          layout="fill"
+          backdropClassName={raidWon ? 'bg-amber-900/20' : 'bg-slate-950/65 grayscale'}>
+          <div className="min-h-[100dvh] flex items-center justify-center md:justify-start p-3 md:pl-10">
+          <Result
+            won={raidWon}
+            title={raidWon ? 'Vault cracked' : playMode === 'raid' && timeLeft === 0 ? 'Time’s up' : 'Caught'}
+            message={raidWon ? 'You got out clean.' : missionSummary?.bustedReason ?? 'Security got you.'}
+            payout={paidRef.current && raidPot ? (raidWon ? `+$${raidPot}` : 'Fee lost') : null}
+            loot={`${hud.lootCollected}/${hud.lootTotal}`}
+            time={formatTime(Math.round(elapsedRef.current))}
+            primary={paidRef.current ? 'Back to vaults' : raidWon ? 'Play again' : 'Try again (R)'}
+            onPrimary={paidRef.current ? handleQuitToMenu : initGame}
+            onQuit={handleQuitToMenu}>
             {paidRef.current && (
-              <p className="text-white text-sm text-center font-bold">
-                {raidWon ? `You take the $${raidPot} pot and your fee back.` : 'Your fee goes to the builder. The vault stays open.'}
-              </p>
+              <p className="text-sm">{raidWon ? 'The pot and your fee come back to you.' : 'Your fee goes to the builder. The vault stays open.'}</p>
             )}
             <ReplayMap vault={activeBlueprint} trail={trailRef.current} won={raidWon} />
-            {playMode === 'raid' && raidVault && (() => {
-              const st = readStats(raidVault);
-              return (
-                <p className="text-white text-xs">
-                  On this device: {st.raids} raids, {Math.round((st.fails / Math.max(1, st.raids)) * 100)}% failed, fastest escape {st.best === null ? 'none yet' : `${st.best}s`}
-                </p>
-              );
-            })()}
-            <div className="w-full grid grid-cols-1 [@media(max-height:450px)]:grid-cols-2 gap-2">
-              <button
-                type="button"
-                autoFocus
-                onClick={paidRef.current ? handleQuitToMenu : initGame}
-                className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-white hover:bg-amber-300 text-slate-950 font-bold text-base flex items-center justify-center gap-2">
-                <RotateCw size={18} />
-                {paidRef.current ? 'Back to vaults' : 'Retry (R)'}
-              </button>
-              <button
-                type="button"
-                onClick={handleQuitToMenu}
-                className="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm flex items-center justify-center gap-2">
-                <Home size={16} />
-                Quit to Menu
-              </button>
-            </div>
+          </Result>
           </div>
         </MenuOverlay>
       )}

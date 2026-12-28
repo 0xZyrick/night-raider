@@ -38,7 +38,7 @@ const gold = `${btn} bg-amber-400 text-slate-950 hover:bg-amber-300`;
 const quiet = 'min-h-[44px] px-3 text-sm text-slate-300 underline underline-offset-4 disabled:opacity-40';
 const display = {fontFamily: THEME.fontDisplay};
 
-const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+const short = (a: string) => `Player ${a.slice(-4)}`;
 const rank = (held: number) =>
   held >= 25 ? ['Untouchable', '#ffd36b'] : held >= 10 ? ['Notorious', '#ff8a5c'] : held >= 3 ? ['Tough', '#e8b04b'] : ['Fresh', '#7cc7ff'];
 
@@ -56,7 +56,8 @@ function Choice({label, options, value, onPick}: {label: string; options: string
   );
 }
 
-export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice}: {
+export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link, onLinkChange, onLinkRaid}: {
+  link: string; onLinkChange: (v: string) => void; onLinkRaid: () => boolean;
   vaultCode: string | null; onRaid: (code: string, token: string, pot: string) => void; onClose: () => void;
   onBuild: () => void; onPractice: () => void;
 }) {
@@ -68,17 +69,37 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice}: {
   const [pot, setPot] = useState('5');
   const [fee, setFee] = useState('15');
 
-  const load = useCallback(() => api<Vault[]>('/api/vaults').then(setVaults, (e) => setMsg(e.message)), []);
-  useEffect(() => void load(), [load]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'offline'>('loading');
+  const load = useCallback(() => api<Vault[]>('/api/vaults').then(
+    (v) => { setVaults(v); setStatus('ready'); },
+    () => setStatus('offline'),
+  ), []);
+  // Refresh the board, so taken and cracked vaults update on their own.
+  useEffect(() => {
+    void load();
+    const id = window.setInterval(() => void load(), 15000);
+    return () => window.clearInterval(id);
+  }, [load]);
+
+  // Players see plain advice; the technical detail stays in the console.
+  const friendly = (e: unknown) => {
+    const m = String((e as Error)?.message ?? e);
+    console.warn(m);
+    if (/abort|cancel|NotAllowed|not allowed|No account selected/i.test(m)) return 'Sign-in was cancelled. Try again.';
+    if (/balance|insufficient|underfunded/i.test(m)) return 'Not enough play money. Tap Add play money.';
+    if (/fetch|network|timeout|502|503|504/i.test(m)) return 'Connection problem. Check your internet and try again.';
+    if (/taken|already|busy|in progress|not open|closed/i.test(m)) return 'That vault is no longer free. Pick another one.';
+    return 'That didn’t work. Please try again.';
+  };
 
   const run = async (job: () => Promise<void>) => {
     setBusy(true);
-    setMsg('Confirm with your passkey…');
+    setMsg('Confirm with your fingerprint, face or screen lock…');
     try {
       await job();
       await load();
     } catch (e) {
-      setMsg((e as Error).message);
+      setMsg(friendly(e));
     }
     setBusy(false);
   };
@@ -127,6 +148,12 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice}: {
     return out;
   };
 
+  const [balance, setBalance] = useState<string | null>(null);
+  useEffect(() => {
+    setBalance(null);
+    if (me) api<{balance: string | null}>(`/api/balance?address=${me}`).then((r) => setBalance(r.balance), () => {});
+  }, [me, busy]);
+  const short_of = (amount: string) => balance !== null && BigInt(balance) < BigInt(amount);
   const [sel, setSel] = useState(0);
   const raid = (v: Vault) => run(async () => {
     const out = await transact('start_raid', {vaultId: v.id});
@@ -135,12 +162,12 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice}: {
   // Board keys: arrows pick a vault, E raids it, B builds, P practises.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (vaultCode || busy || e.repeat) return;
+      if (vaultCode || busy || e.repeat || (e.target as HTMLElement).tagName === 'INPUT') return;
       const list = vaults.filter((v) => v.open);
       const v = list[Math.min(sel, list.length - 1)];
       if (e.code === 'ArrowDown') setSel(Math.min(sel + 1, list.length - 1));
       else if (e.code === 'ArrowUp') setSel(Math.max(sel - 1, 0));
-      else if (e.code === 'KeyE' && tab === 'open' && me && v && !v.raid && v.builder !== me) void raid(v);
+      else if (e.code === 'KeyE' && tab === 'open' && me && v && !v.raid && v.builder !== me && !short_of(v.fee) && status === 'ready') void raid(v);
       else if (e.code === 'KeyB') onBuild();
       else if (e.code === 'KeyP') onPractice();
     };
@@ -157,26 +184,32 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice}: {
   const pill = 'min-h-[46px] px-5 rounded-full border border-white/30 bg-white/10 font-bold uppercase';
   return (
     <div className="fixed inset-0 z-[80] overflow-y-auto text-white text-sm" style={{fontFamily: THEME.fontBody, background: window.innerWidth > window.innerHeight ? 'linear-gradient(90deg, #120e0ae6 0, #120e0a99 30rem, transparent 46rem)' : 'linear-gradient(0deg, #120e0af2 55%, transparent 80%)'}}>
-      <div className="max-w-xl min-h-full p-5 sm:p-10 portrait:pt-[30vh] flex flex-col gap-4">
-        <h1 className="text-5xl sm:text-6xl font-black uppercase leading-[0.95]" style={{fontFamily: "'Orbitron', sans-serif", textShadow: '0 0 24px #e8a33d99'}}>Night<br />Raid</h1>
+      {me && (
+        <p className="absolute top-4 right-5 text-base font-bold drop-shadow-lg">
+          {short(me)} <span className="ml-2 text-xl text-amber-300">{balance === null ? 'Balance unavailable' : `$${Number(usdc(balance)).toFixed(2)} USDC`}</span>
+        </p>
+      )}
+      <div className="max-w-xl h-full min-h-[520px] p-5 sm:px-10 sm:py-6 portrait:pt-[22vh] flex flex-col gap-3">
+        <h1 className="text-4xl sm:text-5xl whitespace-nowrap font-black uppercase leading-[0.95]" style={{fontFamily: "'Orbitron', sans-serif", textShadow: '0 0 24px #e8a33d99'}}>Night Raid</h1>
         <div className="flex flex-wrap items-center gap-x-3">
           {me ? (
             <>
-              <button type="button" className={quiet} onClick={() => void navigator.clipboard?.writeText(me).then(() => setMsg('Address copied.'))}>{short(me)} (copy)</button>
+              <button type="button" className={quiet} onClick={() => void navigator.clipboard?.writeText(me).then(() => setMsg('Player ID copied.'))}>Copy my player ID</button>
               <button type="button" className={quiet} disabled={busy}
-                onClick={() => run(async () => { await api('/api/drip', {to: me}); setMsg('20 TUSD added to your account.'); })}>
-                Get test money
+                onClick={() => run(async () => { await api('/api/drip', {to: me}); setMsg('$20 play money added. Pick a vault to raid.'); })}>
+                Add play money
               </button>
               <button type="button" className={quiet} disabled={busy} onClick={signOut}>Sign out</button>
             </>
           ) : (
             <>
-              <button type="button" onClick={signIn} disabled={busy} className={gold}>Sign in with passkey</button>
-              <button type="button" onClick={create} disabled={busy} className={quiet}>Create an account</button>
+              <button type="button" onClick={signIn} disabled={busy} className={gold}>Sign in</button>
+              <button type="button" onClick={create} disabled={busy} className={quiet}>New player</button>
             </>
           )}
-          <span className="text-slate-400">Test money only</span>
+          <span className="text-slate-400">Play money only, never real cash</span>
         </div>
+        {!me && <p className="text-slate-300">New here? Tap New player and confirm with your fingerprint, face or screen lock. No password. Then add play money and raid.</p>}
         {msg && <p role="status" className="border-l-4 border-amber-400 pl-3 break-words">{msg}</p>}
 
         {vaultCode ? (
@@ -192,9 +225,9 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice}: {
                 </button>
               ))}
             </div>
-            <button type="button" disabled={!me || busy} className={gold}
+            <button type="button" disabled={!me || busy || short_of(units(pot))} className={gold}
               onClick={() => run(async () => { await transact('create_vault', {code: vaultCode, pot: units(pot), fee: units(String((Number(pot) * Number(fee)) / 100))}); onClose(); })}>
-              {me ? `Lock $${pot} and publish` : 'Sign in to publish'}
+              {short_of(units(pot)) ? 'Your balance is below this pot' : me ? `Lock $${pot} and publish` : 'Sign in to publish'}
             </button>
             <button type="button" onClick={onClose} disabled={busy} className={quiet}>Back to builder</button>
           </section>
@@ -206,8 +239,15 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice}: {
                   className={`min-h-[44px] font-bold uppercase border-b-2 ${tab === id ? 'border-amber-400' : 'border-transparent text-slate-400'}`}>{label}</button>
               ))}
             </nav>
-            <div className="flex-1">
-              {tab === 'open' && (open.length === 0 ? <p className="py-6 text-slate-300">No open vaults yet. Build one and publish it.</p> : open.map((v, i) => {
+            <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+              {status === 'loading' && <p role="status" className="py-6 text-slate-300">Loading vaults…</p>}
+              {status === 'offline' && (
+                <div role="alert" className="py-4 text-rose-300">
+                  <p>Can’t reach the game server. Practice and building still work.</p>
+                  <button type="button" className={quiet} onClick={() => { setStatus('loading'); void load(); }}>Try again</button>
+                </div>
+              )}
+              {status === 'ready' && tab === 'open' && (open.length === 0 ? <p className="py-6 text-slate-300">No open vaults yet. Build one and publish it.</p> : open.map((v, i) => {
                 const expired = v.raid && Date.now() / 1000 >= v.raid.deadline;
                 const mine = v.builder === me;
                 const [name, colour] = rank(v.stats.fails);
@@ -224,8 +264,8 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice}: {
                     ) : v.raid ? <span className="text-rose-400 font-bold">Someone is inside</span> : mine ? (
                       <button type="button" disabled={busy} className={pill} onClick={() => run(async () => void (await transact('close_vault', {vaultId: v.id})))}>Take pot back</button>
                     ) : (
-                      <button type="button" disabled={!me || busy} onClick={() => void raid(v)}
-                        className="min-h-[44px] px-3 shrink-0 text-lg font-bold uppercase text-amber-300 disabled:opacity-40">Raid [E]</button>
+                      <button type="button" disabled={!me || busy || status !== 'ready' || short_of(v.fee)} onClick={() => void raid(v)}
+                        className="min-h-[44px] px-3 shrink-0 text-lg font-bold uppercase text-amber-300 disabled:opacity-40">{!me ? 'Sign in to raid' : short_of(v.fee) ? 'Not enough funds' : 'Raid [E]'}</button>
                     )}
                   </article>
                 );
@@ -237,6 +277,12 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice}: {
                 <p key={who} className={row}><b>{i + 1}. {short(who)}</b><span>{n} cracked</span></p>
               )))}
             </div>
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (!onLinkRaid()) setMsg('That link doesn’t look right. Ask your friend to send it again.'); }}>
+              <input value={link} onChange={(e) => onLinkChange(e.target.value)} onKeyDown={(e) => e.stopPropagation()}
+                placeholder="Got a friend’s vault link? Paste it" aria-label="Friend’s vault link"
+                className="min-w-0 flex-1 min-h-[44px] bg-transparent border-b border-white/30 text-white" />
+              <button type="submit" disabled={!link} className="min-h-[44px] px-3 font-bold uppercase text-amber-300 disabled:opacity-40">Play it</button>
+            </form>
             <div className="flex gap-3">
               <button type="button" disabled={busy} className={pill} onClick={onBuild}>[B] Build a vault</button>
               <button type="button" disabled={busy} className={pill} onClick={onPractice}>[P] Practice</button>

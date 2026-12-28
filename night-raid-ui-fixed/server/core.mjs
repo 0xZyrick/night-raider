@@ -6,6 +6,7 @@ import {Address, BASE_FEE, Contract, Keypair, Networks, Operation, StrKey, Trans
 const {CONTRACT_ID, SERVER_SECRET} = process.env;
 if (!CONTRACT_ID || !SERVER_SECRET) throw new Error('Put CONTRACT_ID and SERVER_SECRET in .env');
 const soroban = new rpc.Server('https://soroban-testnet.stellar.org');
+const ACCOUNT_WASM_HASH = 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1';
 const contract = new Contract(CONTRACT_ID);
 const serverKey = Keypair.fromSecret(SERVER_SECRET);
 const json = async (promise) => JSON.parse((await promise) ?? 'null');
@@ -26,7 +27,6 @@ async function locked(name, job) {
   }
 }
 
-const ACCOUNT_WASM_HASH = 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1';
 const addr = (a) => new Address(a).toScVal();
 const u32 = (n) => nativeToScVal(Number(n), {type: 'u32'});
 const i128 = (n) => nativeToScVal(BigInt(n), {type: 'i128'});
@@ -71,6 +71,14 @@ async function view(id) {
 }
 
 export const routes = {
+  async 'GET /api/balance'(_, url) {
+    const who = url.searchParams.get('address');
+    if (!process.env.TOKEN_ID || !StrKey.isValidContract(who)) return {balance: null};
+    const sim = await soroban.simulateTransaction(await draft(new Contract(process.env.TOKEN_ID).call('balance', addr(who))));
+    if (!rpc.Api.isSimulationSuccess(sim)) throw new Error('Could not read balance');
+    return {balance: String(scValToNative(sim.result.retval))};
+  },
+
   async 'GET /api/vaults'() {
     const flat = (await redis('HGETALL', 'vaults')) ?? [];
     const all = flat.flatMap((x, i) => (i % 2 ? [] : [[x, JSON.parse(flat[i + 1])]]));
@@ -173,7 +181,8 @@ export const routes = {
 
 export async function handle(req, res, path) {
   const reply = (status, body) => res.writeHead(status, {'content-type': 'application/json'}).end(JSON.stringify(body));
-  const route = routes[`${req.method} ${path}`];
+  const url = new URL(req.url, 'http://game');
+  const route = routes[`${req.method} ${path.split('?')[0]}`];
   if (!route) return reply(404, {error: 'Not found'});
   try {
     let body = req.body; // Vercel reads it for us
@@ -184,7 +193,7 @@ export async function handle(req, res, path) {
         if (body.length > 50_000) throw new Error('Too large');
       }
     }
-    reply(200, await route(typeof body === 'string' ? JSON.parse(body || '{}') : body));
+    reply(200, await route(typeof body === 'string' ? JSON.parse(body || '{}') : body, url));
   } catch (e) {
     console.error(e);
     reply(400, {error: e.message});

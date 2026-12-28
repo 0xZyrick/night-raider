@@ -482,16 +482,16 @@ function LootCoreMesh({
               />
             </mesh>
           </group>
-          <pointLight
-            color={THEME.goldLoot}
-            intensity={8.5}
-            distance={5.0}
-            decay={1.6}
-            position={[0, 1.15, 0]}
-            castShadow={false}
-          />
         </>
       )}
+      <pointLight
+          color={THEME.goldLoot}
+          intensity={collected ? 0 : 8.5}
+          distance={5.0}
+          decay={1.6}
+          position={[0, 1.15, 0]}
+          castShadow={false}
+        />
     </group>
   );
 }
@@ -1239,7 +1239,7 @@ function VaultScene({
       if (endingRef.current.phase !== 'none') return;
       hudSyncRef.current.outcomeSent = true;
       const isFail = phase === 'caught' || phase === 'busted';
-      const duration = isFail ? 2.55 : 2.75;
+      const duration = isFail ? 2.55 : 3.6;
       endingRef.current = {
         phase,
         timer: 0,
@@ -1532,15 +1532,23 @@ function VaultScene({
       // Dramatic operative animation in the 3D scene
       const vis = playerVisualRef.current;
       if (vis) {
+        vis.rotation.order = 'YXZ'; // pitch and roll follow the way the thief faces
+        const t = end.timer;
         if (isFail) {
-          vis.position.y = 0;
-          vis.rotation.x = THREE.MathUtils.lerp(vis.rotation.x, 0.22, dt * 4);
+          // Drops face down, then shakes with sobs.
+          const fall = Math.min(1, t / 0.5);
+          vis.position.y = 0.25 * fall;
+          vis.rotation.x = (-Math.PI / 2) * fall * fall;
+          vis.rotation.z = fall === 1 ? Math.sin(t * 22) * 0.05 * (Math.sin(t * 4) > 0 ? 1 : 0) : 0;
         } else {
-          // Hero extraction lift smoothly rising into the emerald beam!
-          const lift = Math.max(0, end.timer - 0.15);
-          vis.position.y = Math.min(5.2, lift * lift * 0.85);
-          vis.rotation.y += dt * 1.65;
-          vis.rotation.x = THREE.MathUtils.lerp(vis.rotation.x, -0.08, dt * 4);
+          // Dance first, then the extraction beam switches on and lifts him out.
+          const rise = Math.max(0, t - 1.9);
+          vis.position.y = rise > 0 ? Math.min(5.2, rise * rise * 2) : Math.abs(Math.sin(t * 9)) * 0.55;
+          vis.rotation.z = rise > 0 ? 0 : Math.sin(t * 9) * 0.3;
+          vis.rotation.x = 0;
+          vis.rotation.y += dt * (rise > 0 ? 2 : t % 1.4 > 0.7 ? 9 : 0);
+          const beam = vis.parent?.getObjectByName('beam');
+          if (beam) beam.visible = t > 1.5;
         }
       }
 
@@ -2212,14 +2220,14 @@ function VaultScene({
       camLook.set(shift, 0, drop);
     } else if (isEditing || cameraZoomMode === 'scout') {
       // Straight down: the whole floor, for building and scouting.
-      camTarget.set(0, 24 * portraitBoost, 0.01);
-      camLook.set(0, 0, 0);
+      camTarget.set(0, 52 * portraitBoost, -2.49);
+      camLook.set(0, 0, -2.5);
     } else if (isRaiderTrial) {
       camTarget.set(0, 31 * portraitBoost, 11.5 * portraitBoost);
       camLook.set(0, 0, 0);
     } else {
-      const camHeight = cameraZoomMode === 'wide' ? 24 : getConfig('cameraY');
-      const camDistZ = cameraZoomMode === 'wide' ? 9 : getConfig('cameraZ');
+      const camHeight = cameraZoomMode === 'wide' ? 29 : getConfig('cameraY');
+      const camDistZ = cameraZoomMode === 'wide' ? 11 : getConfig('cameraZ');
       const lookAheadX = -Math.sin(p.rotY) * 1.1;
       const lookAheadZ = -Math.cos(p.rotY) * 1.1;
       camTarget.set(
@@ -2786,6 +2794,10 @@ function VaultScene({
           lockRotations
           position={[startPos.x, 0.02, startPos.z]}>
           <CapsuleCollider args={[0.35, 0.32]} position={[0, 0.67, 0]} friction={0} />
+          <mesh name="beam" visible={false} position={[0, 3, 0]}>
+            <cylinderGeometry args={[0.8, 1.1, 7, 24, 1, true]} />
+            <meshBasicMaterial color={THEME.emeraldExit} transparent opacity={0.3} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
           <group ref={playerVisualRef}>
             <OperativeModel
               moving={playerAnim.moving}
