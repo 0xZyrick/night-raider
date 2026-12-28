@@ -26,6 +26,7 @@ async function locked(name, job) {
   }
 }
 
+const ACCOUNT_WASM_HASH = 'c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1';
 const addr = (a) => new Address(a).toScVal();
 const u32 = (n) => nativeToScVal(Number(n), {type: 'u32'});
 const i128 = (n) => nativeToScVal(BigInt(n), {type: 'i128'});
