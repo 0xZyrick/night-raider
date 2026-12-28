@@ -1,6 +1,6 @@
 import {MusicTrack} from './utils/helper';
 
-/** Visual & UI theme palette for Night Raid (Noir Vault Heist). */
+/** Visual & UI theme palette for Night Raid (Vault Heist). */
 export const THEME = {
   bgDeep: '#070b14',
   bgPanel: '#0f172a',
@@ -440,7 +440,7 @@ export const AVAILABLE_MUSIC_TRACKS: readonly MusicTrack[] = [
     name: 'case_closed',
     url: 'https://storage.googleapis.com/assets-gen-playground/musiclibrary/case_closed.mp3',
     description:
-      'Moody noir jazz with upright bass and muted trumpet. Use this for mystery, detective or hidden-object games.',
+      'Moody jazz with upright bass and muted trumpet. Use this for mystery, detective or hidden-object games.',
   },
   {
     name: 'chrome_cobblestone',

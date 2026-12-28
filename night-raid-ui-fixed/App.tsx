@@ -242,7 +242,7 @@ export default function App() {
     gameState.status === 'START' && !autoStartPending && !isHowToPlayOpen,
   );
 
-  // Inject distinctive noir typography
+  // Inject the distinctive game typography
   useEffect(() => {
     const id = 'night-raid-fonts';
     if (document.getElementById(id)) return;

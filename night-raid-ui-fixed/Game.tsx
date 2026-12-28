@@ -19,7 +19,7 @@ import React, {
 } from 'react';
 import * as THREE from 'three';
 import {BuildingExterior} from './components/BuildingProps';
-import {GuardModel, OperativeModel} from './components/NoirCharacters';
+import {GuardModel, OperativeModel} from './components/CharacterModels';
 import {getBuildingStyle, getVaultTextures} from './components/VaultTextures';
 import {
   THEME,

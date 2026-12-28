@@ -10,7 +10,7 @@ export function GameLogo({size = 'hero', className = ''}: Props) {
     <div
       className={`flex items-center gap-3 ${className}`}
       role="img"
-      aria-label="Night Raid — Noir Vault Heist">
+      aria-label="Night Raid — Vault Heist">
       <img
         src="/night-raid-mark.svg"
         alt=""
@@ -26,7 +26,7 @@ export function GameLogo({size = 'hero', className = ''}: Props) {
           NIGHT RAID
         </span>
         <span className="mt-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.32em] text-amber-300/90">
-          Noir Vault Heist
+          Vault Heist
         </span>
       </span>
     </div>

@@ -16,7 +16,7 @@ export interface OperativeModelProps {
 }
 
 /**
- * Stylized noir stealth operative with suppressed tactical pistol & laser sight.
+ * Stylized stealth operative with suppressed tactical pistol & laser sight.
  * Authored facing -Z, feet grounded at Y = 0.
  */
 export const OperativeModel = forwardRef<THREE.Group, OperativeModelProps>(
@@ -169,7 +169,7 @@ export const OperativeModel = forwardRef<THREE.Group, OperativeModelProps>(
             />
           </mesh>
 
-          {/* Flowing noir scarf trailing +Z */}
+          {/* Flowing scarf trailing +Z */}
           <mesh ref={scarfRef} position={[0, 1.32, 0.17]}>
             <boxGeometry args={[0.24, 0.42, 0.05]} />
             <meshStandardMaterial color={trimColor} roughness={0.6} />
