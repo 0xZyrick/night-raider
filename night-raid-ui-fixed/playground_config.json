@@ -1,0 +1,106 @@
+{
+  "schema": [
+    {
+      "name": "playerSpeed",
+      "type": "number",
+      "label": "Operative Speed",
+      "default": 6.4,
+      "min": 3.5,
+      "max": 10,
+      "step": 0.2
+    },
+    {
+      "name": "startingAmmo",
+      "type": "number",
+      "label": "Starting Ammo",
+      "default": 4,
+      "min": 1,
+      "max": 10,
+      "step": 1
+    },
+    {
+      "name": "witnessRange",
+      "type": "number",
+      "label": "Witness Sight Range",
+      "default": 10.5,
+      "min": 5,
+      "max": 18,
+      "step": 0.5
+    },
+    {
+      "name": "dashCooldown",
+      "type": "number",
+      "label": "Dash Cooldown (s)",
+      "default": 1.1,
+      "min": 0.4,
+      "max": 2.5,
+      "step": 0.05
+    },
+    {
+      "name": "startingLives",
+      "type": "number",
+      "label": "Starting Lives",
+      "default": 3,
+      "min": 1,
+      "max": 6,
+      "step": 1
+    },
+    {
+      "name": "guardSpeed",
+      "type": "number",
+      "label": "Guard Patrol Speed",
+      "default": 2.6,
+      "min": 1.2,
+      "max": 5.0,
+      "step": 0.2
+    },
+    {
+      "name": "guardConeRange",
+      "type": "number",
+      "label": "Torch Range",
+      "default": 4.9,
+      "min": 2.5,
+      "max": 7.5,
+      "step": 0.1
+    },
+    {
+      "name": "laserCycleSeconds",
+      "type": "number",
+      "label": "Laser Cycle (s)",
+      "default": 3.4,
+      "min": 1.6,
+      "max": 6.0,
+      "step": 0.2
+    },
+    {
+      "name": "defaultMusicVolume",
+      "type": "number",
+      "label": "Default Music Volume",
+      "default": 0.22,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    },
+    {
+      "name": "defaultSfxVolume",
+      "type": "number",
+      "label": "Default SFX Volume",
+      "default": 0.68,
+      "min": 0,
+      "max": 1,
+      "step": 0.05
+    }
+  ],
+  "values": {
+    "playerSpeed": 6.4,
+    "startingAmmo": 4,
+    "witnessRange": 10.5,
+    "dashCooldown": 1.1,
+    "startingLives": 3,
+    "guardSpeed": 2.6,
+    "guardConeRange": 4.9,
+    "laserCycleSeconds": 3.4,
+    "defaultMusicVolume": 0.22,
+    "defaultSfxVolume": 0.68
+  }
+}
