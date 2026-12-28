@@ -80,6 +80,7 @@ import {
 import {RAID_SECONDS, ReplayMap, decodeVault, encodeVault, readStats, recordRaid, type TrailPoint} from './raid';
 
 import {PotPanel, api} from './onchain';
+import {GameIntro} from './components/GameIntro';
 
 const BUILDER_GROUPS: Array<{name: string; tools: Array<{id: BuilderTool; label: string; hint: string}>}> = [
   {name: 'Layout', tools: [
@@ -141,6 +142,8 @@ const INITIAL_MINIMAP: MinimapLiveData = {
 export default function App() {
   // --- PLAYGROUND SDK INTEGRATION ---
   const {sdk, isReady} = usePlayground();
+  const [showIntro, setShowIntro] = useState(true);
+  const dismissIntro = useCallback(() => setShowIntro(false), []);
   const sharedInputRef = useRef<InputSnapshot>(createInitialInputSnapshot());
   const touchRef = useRef(createTouchState());
   const minimapDataRef = useRef<MinimapLiveData>(INITIAL_MINIMAP);
@@ -961,6 +964,7 @@ export default function App() {
       className="fixed inset-0 overflow-hidden touch-none flex flex-col bg-[#070b14] text-slate-100 select-none"
       style={{fontFamily: THEME.fontBody}}>
       <SlowMusic muted={musicMuted} />
+      {showIntro && <GameIntro onComplete={dismissIntro} />}
 
       {gameState.status === 'PLAYING' && !isCinematicActive && playMode !== 'builder_edit' && playMode !== 'raider_trial' && (
         <header className="absolute inset-x-0 top-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-2 bg-gradient-to-b from-black/80 to-transparent z-30 drop-shadow-lg" style={{fontFamily: THEME.fontDisplay}}>

@@ -1,4 +1,5 @@
 import {useEffect} from 'react';
+import {GameLogo} from './components/GameLogo';
 
 type Tool = {id: string; label: string; hint: string};
 type Props = {
@@ -34,7 +35,7 @@ export function Builder(p: Props) {
     <div className="absolute inset-0 z-30 pointer-events-none flex flex-col justify-between gap-2 p-3 text-white text-xs">
       <div className="flex flex-wrap items-start gap-3">
         <div className="drop-shadow-lg">
-          <h1 className="text-2xl whitespace-nowrap font-black uppercase leading-none" style={{fontFamily: "'Orbitron', sans-serif", textShadow: '0 0 18px #e8a33d99'}}>Night Raid</h1>
+          <GameLogo size="compact" />
           <p className="mt-1 text-sm font-bold uppercase text-amber-300">Vault builder</p>
         </div>
         <div className={`${panel} mx-auto p-1.5 flex flex-wrap justify-center gap-1 max-w-full max-md:flex-nowrap max-md:justify-start max-md:overflow-x-auto max-md:w-full`} role="toolbar" aria-label="Build tools">

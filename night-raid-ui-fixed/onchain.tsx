@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {MoneyIn} from './MoneyIn';
 import {THEME} from './constants';
+import {GameLogo} from './components/GameLogo';
 import {xdr} from '@stellar/stellar-sdk';
 import {IndexedDBStorage, SmartAccountKit} from 'smart-account-kit';
 
@@ -213,7 +214,7 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link,
         </p>
       )}
       <div className="max-w-xl h-full min-h-[520px] p-5 sm:px-10 sm:py-6 portrait:pt-[22vh] flex flex-col gap-3">
-        <h1 className="text-4xl sm:text-5xl whitespace-nowrap font-black uppercase leading-[0.95]" style={{fontFamily: "'Orbitron', sans-serif", textShadow: '0 0 24px #e8a33d99'}}>Night Raid</h1>
+        <GameLogo />
         <div className="flex flex-wrap items-center gap-x-3">
           {me ? (
             <>
