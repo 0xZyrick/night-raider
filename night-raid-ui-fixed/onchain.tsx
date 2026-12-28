@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
+import {MoneyIn} from './MoneyIn';
 import {THEME} from './constants';
 import {xdr} from '@stellar/stellar-sdk';
 import {IndexedDBStorage, SmartAccountKit} from 'smart-account-kit';
@@ -56,20 +57,23 @@ function Choice({label, options, value, onPick}: {label: string; options: string
   );
 }
 
+const cache: {me: string; vaults: Vault[]} = {me: '', vaults: []};
+
 export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link, onLinkChange, onLinkRaid}: {
   link: string; onLinkChange: (v: string) => void; onLinkRaid: () => boolean;
   vaultCode: string | null; onRaid: (code: string, token: string, pot: string) => void; onClose: () => void;
   onBuild: () => void; onPractice: () => void;
 }) {
   const [tab, setTab] = useState<'open' | 'fallen' | 'raiders'>('open');
-  const [me, setMe] = useState('');
-  const [vaults, setVaults] = useState<Vault[]>([]);
+  const [me, setMe] = useState(cache.me);
+  const [vaults, setVaults] = useState<Vault[]>(cache.vaults);
+  useEffect(() => void Object.assign(cache, {me, vaults}), [me, vaults]);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const [pot, setPot] = useState('5');
   const [fee, setFee] = useState('15');
 
-  const [status, setStatus] = useState<'loading' | 'ready' | 'offline'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'offline'>(cache.vaults.length ? 'ready' : 'loading');
   const load = useCallback(() => api<Vault[]>('/api/vaults').then(
     (v) => { setVaults(v); setStatus('ready'); },
     () => setStatus('offline'),
@@ -149,9 +153,27 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link,
   };
 
   const [balance, setBalance] = useState<string | null>(null);
+  const [gain, setGain] = useState<{from: number; to: number} | null>(null);
+  // Checked every few seconds, because a raid payout lands after the board is back.
   useEffect(() => {
     setBalance(null);
-    if (me) api<{balance: string | null}>(`/api/balance?address=${me}`).then((r) => setBalance(r.balance), () => {});
+    if (!me) return;
+    let live = true;
+    const read = () => api<{balance: string | null}>(`/api/balance?address=${me}`).then((r) => {
+      if (!live || r.balance === null) return;
+      setBalance(r.balance);
+      const now = Number(usdc(r.balance));
+      const key = `nightraid.seen.${me}`;
+      const seen = localStorage.getItem(key);
+      if (seen !== null && now > Number(seen)) setGain({from: Number(seen), to: now});
+      localStorage.setItem(key, String(now));
+    }, () => {});
+    void read();
+    const timer = window.setInterval(read, 4000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
   }, [me, busy]);
   const short_of = (amount: string) => balance !== null && BigInt(balance) < BigInt(amount);
   const [sel, setSel] = useState(0);
@@ -184,9 +206,10 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link,
   const pill = 'min-h-[46px] px-5 rounded-full border border-white/30 bg-white/10 font-bold uppercase';
   return (
     <div className="fixed inset-0 z-[80] overflow-y-auto text-white text-sm" style={{fontFamily: THEME.fontBody, background: window.innerWidth > window.innerHeight ? 'linear-gradient(90deg, #120e0ae6 0, #120e0a99 30rem, transparent 46rem)' : 'linear-gradient(0deg, #120e0af2 55%, transparent 80%)'}}>
+      {gain && <MoneyIn {...gain} onDone={() => setGain(null)} />}
       {me && (
         <p className="absolute top-4 right-5 text-base font-bold drop-shadow-lg">
-          {short(me)} <span className="ml-2 text-xl text-amber-300">{balance === null ? 'Balance unavailable' : `$${Number(usdc(balance)).toFixed(2)} USDC`}</span>
+          {short(me)} <span className="ml-2 text-xl text-amber-300">{balance === null ? 'Balance unavailable' : `$${Number(usdc(balance)).toFixed(2)} TUSD`}</span>
         </p>
       )}
       <div className="max-w-xl h-full min-h-[520px] p-5 sm:px-10 sm:py-6 portrait:pt-[22vh] flex flex-col gap-3">
@@ -239,7 +262,7 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link,
                   className={`min-h-[44px] font-bold uppercase border-b-2 ${tab === id ? 'border-amber-400' : 'border-transparent text-slate-400'}`}>{label}</button>
               ))}
             </nav>
-            <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+            <div className="flex-1 min-h-0 overflow-y-auto pb-16 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_bottom,black_78%,transparent)]">
               {status === 'loading' && <p role="status" className="py-6 text-slate-300">Loading vaults…</p>}
               {status === 'offline' && (
                 <div role="alert" className="py-4 text-rose-300">

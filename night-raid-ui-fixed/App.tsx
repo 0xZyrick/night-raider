@@ -57,7 +57,7 @@ import type {
   VaultBlueprint,
   VaultHudSnapshot,
 } from './types';
-import BackgroundMusic from './utils/BackgroundMusic';
+import {SlowMusic} from './SlowMusic';
 import {
   type GameState,
   MenuOverlay,
@@ -960,12 +960,7 @@ export default function App() {
     <div
       className="fixed inset-0 overflow-hidden touch-none flex flex-col bg-[#070b14] text-slate-100 select-none"
       style={{fontFamily: THEME.fontBody}}>
-      <BackgroundMusic
-        url={getConfig('backgroundMusicUrl')}
-        isPlaying={isMusicPlaying}
-        isMuted={musicMuted}
-        volume={getConfig('defaultMusicVolume')}
-      />
+      <SlowMusic muted={musicMuted} />
 
       {gameState.status === 'PLAYING' && !isCinematicActive && playMode !== 'builder_edit' && playMode !== 'raider_trial' && (
         <header className="absolute inset-x-0 top-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-2 bg-gradient-to-b from-black/80 to-transparent z-30 drop-shadow-lg" style={{fontFamily: THEME.fontDisplay}}>
@@ -1623,17 +1618,17 @@ export default function App() {
           tone={raidWon ? 'victory' : 'danger'}
           zIndex={45}
           layout="fill"
-          backdropClassName={raidWon ? 'bg-amber-900/20' : 'bg-slate-950/65 grayscale'}>
-          <div className="min-h-[100dvh] flex items-center justify-center md:justify-start p-3 md:pl-10">
+          backdropClassName={raidWon ? 'bg-slate-950/70' : 'bg-red-950/75'}>
+          <div className="min-h-[100dvh] flex items-center justify-center p-3">
           <Result
             won={raidWon}
-            title={raidWon ? 'Vault cracked' : playMode === 'raid' && timeLeft === 0 ? 'Time’s up' : 'Caught'}
+            title={`${raidWon ? 'Vault cracked' : playMode === 'raid' && timeLeft === 0 ? 'Time’s up' : 'Raid failed'} • ${activeBlueprint.name}`}
             message={raidWon ? 'You got out clean.' : missionSummary?.bustedReason ?? 'Security got you.'}
-            payout={paidRef.current && raidPot ? (raidWon ? `+$${raidPot}` : 'Fee lost') : null}
+            payout={paidRef.current && raidPot ? (raidWon ? `+$${raidPot} TUSD` : 'Entry fee lost') : null}
             loot={`${hud.lootCollected}/${hud.lootTotal}`}
             time={formatTime(Math.round(elapsedRef.current))}
-            primary={paidRef.current ? 'Back to vaults' : raidWon ? 'Play again' : 'Try again (R)'}
-            onPrimary={paidRef.current ? handleQuitToMenu : initGame}
+            primary={paidRef.current ? 'Return to board' : raidWon ? 'Play again' : 'Try again (R)'}
+            onPrimary={paidRef.current ? handleQuitToMenu : handleTryLevelAgain}
             onQuit={handleQuitToMenu}>
             {paidRef.current && (
               <p className="text-sm">{raidWon ? 'The pot and your fee come back to you.' : 'Your fee goes to the builder. The vault stays open.'}</p>

@@ -1239,7 +1239,7 @@ function VaultScene({
       if (endingRef.current.phase !== 'none') return;
       hudSyncRef.current.outcomeSent = true;
       const isFail = phase === 'caught' || phase === 'busted';
-      const duration = isFail ? 2.55 : 3.6;
+      const duration = isFail ? 4.8 : 3.6; // long enough to read why you were caught
       endingRef.current = {
         phase,
         timer: 0,
@@ -1305,6 +1305,8 @@ function VaultScene({
       gameAudio.playErrorBuzz();
       if (sourceLabel === 'Tripwire') {
         gameAudio.playChiptuneExplosion();
+        forceInstantBust = true;
+        reasonText = 'You crossed a tripwire.';
       } else if (sourceLabel === 'Laser') {
         gameAudio.playArcadeLaser();
       }
