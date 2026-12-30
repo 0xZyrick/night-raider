@@ -61,13 +61,19 @@ function playerAuth(entries, player) {
   });
 }
 
-async function view(id) {
-  const account = await soroban.getAccount(serverKey.publicKey());
-  const tx = new TransactionBuilder(account, {fee: BASE_FEE, networkPassphrase: Networks.TESTNET})
-    .addOperation(contract.call('get_vault', u32(id))).setTimeout(30).build();
-  const sim = await soroban.simulateTransaction(tx);
-  if (!rpc.Api.isSimulationSuccess(sim)) throw new Error('Could not read vault');
-  return scValToNative(sim.result.retval);
+// Reads any number of vaults from the ledger in one request.
+async function views(ids) {
+  if (!ids.length) return new Map();
+  const keys = ids.map((id) => xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({
+    contract: new Address(CONTRACT_ID).toScAddress(),
+    key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol('Vault'), u32(id)]),
+    durability: xdr.ContractDataDurability.persistent,
+  })));
+  const {entries} = await soroban.getLedgerEntries(...keys);
+  return new Map(entries.map((e) => {
+    const data = e.val.contractData;
+    return [String(scValToNative(data.key)[1]), scValToNative(data.val)];
+  }));
 }
 
 export const routes = {
@@ -82,12 +88,13 @@ export const routes = {
   async 'GET /api/vaults'() {
     const flat = (await redis('HGETALL', 'vaults')) ?? [];
     const all = flat.flatMap((x, i) => (i % 2 ? [] : [[x, JSON.parse(flat[i + 1])]]));
-    return Promise.all(all.map(async ([id, v]) => {
-      const c = await view(id);
+    const chain = await views(all.map(([id]) => id));
+    return all.filter(([id]) => chain.has(id)).map(([id, v]) => {
+      const c = chain.get(id);
       return {id: Number(id), builder: c.builder, pot: String(c.pot), fee: String(c.fee), open: c.open,
         raid: c.raid[0] ? {id: c.raid[0].id, deadline: Number(c.raid[0].deadline)} : null, stats: v.stats,
         name: JSON.parse(decodeURIComponent(Buffer.from(v.code, 'base64').toString())).name, crackedBy: v.crackedBy ?? null};
-    }));
+    });
   },
 
   // Creates a player's smart account. Only the kit's account contract is allowed.

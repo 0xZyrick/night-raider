@@ -80,7 +80,6 @@ import {
 import {RAID_SECONDS, ReplayMap, decodeVault, encodeVault, readStats, recordRaid, type TrailPoint} from './raid';
 
 import {PotPanel, api} from './onchain';
-import {GameIntro} from './components/GameIntro';
 
 const BUILDER_GROUPS: Array<{name: string; tools: Array<{id: BuilderTool; label: string; hint: string}>}> = [
   {name: 'Layout', tools: [
@@ -142,8 +141,6 @@ const INITIAL_MINIMAP: MinimapLiveData = {
 export default function App() {
   // --- PLAYGROUND SDK INTEGRATION ---
   const {sdk, isReady} = usePlayground();
-  const [showIntro, setShowIntro] = useState(true);
-  const dismissIntro = useCallback(() => setShowIntro(false), []);
   const sharedInputRef = useRef<InputSnapshot>(createInitialInputSnapshot());
   const touchRef = useRef(createTouchState());
   const minimapDataRef = useRef<MinimapLiveData>(INITIAL_MINIMAP);
@@ -216,6 +213,7 @@ export default function App() {
   const [shareText, setShareText] = useState('');
   const [raidWon, setRaidWon] = useState(false);
   const [timeLeft, setTimeLeft] = useState(RAID_SECONDS);
+  const [floor, setFloor] = useState(0); // multi-floor buildings: one raid, one floor at a time
   const elapsedRef = useRef(0);
   const [potOpen, setPotOpen] = useState(false);
   const paidRef = useRef(false);
@@ -242,7 +240,7 @@ export default function App() {
     gameState.status === 'START' && !autoStartPending && !isHowToPlayOpen,
   );
 
-  // Inject the distinctive game typography
+  // Inject distinctive noir typography
   useEffect(() => {
     const id = 'night-raid-fonts';
     if (document.getElementById(id)) return;
@@ -480,7 +478,8 @@ export default function App() {
       elapsedRef.current = 0;
       trailRef.current = [];
       setRaidWon(false);
-      setTimeLeft(RAID_SECONDS);
+      setTimeLeft(RAID_SECONDS); // corrected by the clock for tall buildings
+      setFloor(0);
       setScout(mode === 'raid' ? 5 : 0);
       Object.assign(sharedInputRef.current, createInitialInputSnapshot());
       setMissionSummary(null);
@@ -552,7 +551,9 @@ export default function App() {
   }, [initGame]);
 
   const activeBlueprint = useMemo(() => {
-    if (playMode === 'raid' && raidVault) return raidVault;
+    if (playMode === 'raid' && raidVault) {
+      return floor > 0 && raidVault.floors ? {...raidVault, ...raidVault.floors[floor], id: `${raidVault.id}-${floor}`} : raidVault;
+    }
     if (playMode === 'campaign') {
       const idx = Math.min(
         Math.max(0, (gameState.level || 1) - 1),
@@ -561,7 +562,7 @@ export default function App() {
       return CAMPAIGN_VAULTS[idx];
     }
     return customVault;
-  }, [playMode, gameState.level, customVault]);
+  }, [floor, playMode, gameState.level, customVault]);
 
   const builderValidation = useMemo(
     () => validateVaultBlueprint(customVault),
@@ -739,6 +740,18 @@ export default function App() {
   const handleMissionComplete = useCallback(
     (summary: MissionSummary, isFinalVictory: boolean) => {
       setMissionSummary(summary);
+      if (playMode === 'raid' && raidVault?.floors && floor < raidVault.floors.length - 1) {
+        setFloor(floor + 1);
+        setScout(3);
+        setMissionSummary(null);
+        setEndingCinematic(null);
+        skipCinematicRef.current = false;
+        trailRef.current = [];
+        lastHudSnapshotRef.current = null;
+        setHud(INITIAL_HUD);
+        showToast(`Floor ${floor + 2} of ${raidVault.floors.length}`, 'emerald');
+        return;
+      }
       if (playMode === 'raid' && raidVault) {
         recordRaid(raidVault, true, Math.round(elapsedRef.current));
         setRaidWon(true);
@@ -762,7 +775,7 @@ export default function App() {
         }));
       }
     },
-    [playMode, raidVault],
+    [playMode, raidVault, floor, showToast],
   );
 
   const handleBusted = useCallback((summary: MissionSummary) => {
@@ -824,10 +837,11 @@ export default function App() {
     if (scout > 0 || playMode !== 'raid' || gameState.status !== 'PLAYING' || isGameMenuOpen || isHowToPlayOpen || endingCinematic?.active) return;
     const id = window.setInterval(() => {
       elapsedRef.current += 0.25;
-      const left = Math.max(0, Math.ceil(RAID_SECONDS - elapsedRef.current));
+      const limit = RAID_SECONDS * (raidVault?.floors?.length ?? 1);
+      const left = Math.max(0, Math.ceil(limit - elapsedRef.current));
       setTimeLeft(left);
       if (left === 0 && raidVault) {
-        recordRaid(raidVault, false, RAID_SECONDS);
+        recordRaid(raidVault, false, limit);
         setGameState((prev) => ({...prev, lives: 0, status: 'GAME_OVER'}));
       }
     }, 250);
@@ -964,7 +978,6 @@ export default function App() {
       className="fixed inset-0 overflow-hidden touch-none flex flex-col bg-[#070b14] text-slate-100 select-none"
       style={{fontFamily: THEME.fontBody}}>
       <SlowMusic muted={musicMuted} />
-      {showIntro && <GameIntro onComplete={dismissIntro} />}
 
       {gameState.status === 'PLAYING' && !isCinematicActive && playMode !== 'builder_edit' && playMode !== 'raider_trial' && (
         <header className="absolute inset-x-0 top-0 grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 py-2 bg-gradient-to-b from-black/80 to-transparent z-30 drop-shadow-lg" style={{fontFamily: THEME.fontDisplay}}>
@@ -1119,6 +1132,7 @@ export default function App() {
       {/* Main 3D Viewport Wrapper */}
       <div className="flex-1 w-full min-h-0 relative flex items-center justify-center bg-[#070b14] overflow-hidden">
         <Game
+          key={`floor-${floor}`}
           runKey={gameKey}
           gameState={gameState}
           setGameState={setGameState}

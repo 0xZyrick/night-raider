@@ -96,6 +96,8 @@ export type BuildingThemeId = 'bank' | 'museum' | 'bunker' | 'tower';
 
 /** Complete vault map specification. */
 export interface VaultBlueprint {
+  /** Set for buildings with several floors; floor 0 repeats the top-level tiles. */
+  floors?: Array<{tiles: VaultBlueprint['tiles']; guards: VaultBlueprint['guards']}>;
   id: string;
   name: string;
   subtitle: string;

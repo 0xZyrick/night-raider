@@ -1,5 +1,3 @@
-import {GameLogo} from './components/GameLogo';
-
 type Props = {
   levels: {id: string; name: string; place: string; difficulty: string; cleared: boolean}[];
   selected: number; onSelect: (n: number) => void; onPlay: () => void; playRef: React.Ref<HTMLButtonElement>;
@@ -14,7 +12,7 @@ export function Practice({levels, selected, onSelect, onPlay, playRef, onBack, o
     <div className="fixed inset-0 z-40 overflow-y-auto text-white text-sm"
       style={{background: wide ? 'linear-gradient(90deg, #120e0ae6 0, #120e0a99 30rem, transparent 46rem)' : 'linear-gradient(0deg, #120e0af2 60%, transparent 85%)'}}>
       <div className="max-w-xl min-h-full p-5 sm:px-10 sm:py-6 portrait:pt-[22vh] flex flex-col gap-4">
-        <GameLogo />
+        <h1 className="text-4xl sm:text-5xl whitespace-nowrap font-black uppercase" style={{fontFamily: "'Orbitron', sans-serif", textShadow: '0 0 24px #e8a33d99'}}>Night Raid</h1>
         <div>
           <h2 className="text-lg font-bold uppercase text-amber-300">Practice</h2>
           <p className="text-slate-300">Free to play. Slip past the guards. If a second guard sees you take one down, you’re caught.</p>
