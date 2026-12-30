@@ -76,6 +76,10 @@ async function views(ids) {
   }));
 }
 
+// Vaults that open only after you have cracked this many others.
+const NEEDS = {'Vanta Mansion (3 floors)': 1, 'The Citadel ★★★': 2, 'Meridian Skyscraper (5 floors)': 3};
+const nameOf = (v) => JSON.parse(decodeURIComponent(Buffer.from(v.code, 'base64').toString())).name;
+
 export const routes = {
   async 'GET /api/balance'(_, url) {
     const who = url.searchParams.get('address');
@@ -83,6 +87,13 @@ export const routes = {
     const sim = await soroban.simulateTransaction(await draft(new Contract(process.env.TOKEN_ID).call('balance', addr(who))));
     if (!rpc.Api.isSimulationSuccess(sim)) throw new Error('Could not read balance');
     return {balance: String(scValToNative(sim.result.retval))};
+  },
+
+  // Home page counter. A browser is counted once; 97 is the starting figure.
+  async 'POST /api/visit'({fresh}) {
+    if (fresh === true) await redis('HINCRBY', 'counter', 'in', 1);
+    const [came, out] = await Promise.all([redis('HGET', 'counter', 'in'), redis('HGET', 'counter', 'out')]);
+    return {in: 97 + Number(came ?? 0), out: Number(out ?? 0)};
   },
 
   async 'GET /api/vaults'() {
@@ -93,7 +104,7 @@ export const routes = {
       const c = chain.get(id);
       return {id: Number(id), builder: c.builder, pot: String(c.pot), fee: String(c.fee), open: c.open,
         raid: c.raid[0] ? {id: c.raid[0].id, deadline: Number(c.raid[0].deadline)} : null, stats: v.stats,
-        name: JSON.parse(decodeURIComponent(Buffer.from(v.code, 'base64').toString())).name, crackedBy: v.crackedBy ?? null};
+        name: JSON.parse(decodeURIComponent(Buffer.from(v.code, 'base64').toString())).name, crackedBy: v.crackedBy ?? null, needs: NEEDS[nameOf(v)] ?? 0};
     });
   },
 
@@ -136,6 +147,10 @@ export const routes = {
       args = [addr(source), i128(pot), i128(fee), nativeToScVal(hash, {type: 'bytes'})];
     } else if (fn === 'start_raid') {
       if (!(await vaultById(vaultId))) throw new Error('Unknown vault');
+      const need = NEEDS[nameOf(await vaultById(vaultId))] ?? 0;
+      const all = (await redis('HGETALL', 'vaults')) ?? [];
+      const cracked = all.filter((x, n) => n % 2 && JSON.parse(x).crackedBy === source).length;
+      if (cracked < need) throw new Error(`Crack ${need} other vault${need > 1 ? 's' : ''} to unlock this one`);
       args = [addr(source), u32(vaultId)];
     } else if (fn === 'close_vault') args = [u32(vaultId)];
     else if (fn === 'refund_raid') args = [u32(vaultId), u32(raidId)];
@@ -180,6 +195,7 @@ export const routes = {
       if (!win) v.stats.fails += 1;
       else if (v.stats.best === null || seconds < v.stats.best) v.stats.best = seconds;
       if (win) v.crackedBy = r.raider;
+      if (win) await redis('HINCRBY', 'counter', 'out', 1);
       await saveVault(r.vaultId, v);
     });
     return {won: win};

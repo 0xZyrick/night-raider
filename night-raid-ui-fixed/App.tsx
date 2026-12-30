@@ -1,3 +1,4 @@
+import {IntroOnce} from './components/GameIntro';
 import {Practice} from './Practice';
 import {Result} from './Result';
 import {Builder} from './Builder';
@@ -977,6 +978,7 @@ export default function App() {
     <div
       className="fixed inset-0 overflow-hidden touch-none flex flex-col bg-[#070b14] text-slate-100 select-none"
       style={{fontFamily: THEME.fontBody}}>
+      <IntroOnce />
       <SlowMusic muted={musicMuted} />
 
       {gameState.status === 'PLAYING' && !isCinematicActive && playMode !== 'builder_edit' && playMode !== 'raider_trial' && (

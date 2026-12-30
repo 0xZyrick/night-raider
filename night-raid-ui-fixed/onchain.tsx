@@ -22,7 +22,7 @@ const kit = new SmartAccountKit({
   storage,
 });
 
-type Vault = {id: number; builder: string; pot: string; fee: string; open: boolean;
+type Vault = {needs?: number; id: number; builder: string; pot: string; fee: string; open: boolean;
   raid: {id: number; deadline: number} | null; stats: {raids: number; fails: number; best: number | null}; name?: string; crackedBy?: string | null};
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {
@@ -189,13 +189,23 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link,
       const v = list[Math.min(sel, list.length - 1)];
       if (e.code === 'ArrowDown') setSel(Math.min(sel + 1, list.length - 1));
       else if (e.code === 'ArrowUp') setSel(Math.max(sel - 1, 0));
-      else if (e.code === 'KeyE' && tab === 'open' && me && v && !v.raid && v.builder !== me && !short_of(v.fee) && status === 'ready') void raid(v);
+      else if (e.code === 'KeyE' && tab === 'open' && me && v && !v.raid && v.builder !== me && (v.needs ?? 0) <= vaults.filter((f) => f.crackedBy === me).length && !short_of(v.fee) && status === 'ready') void raid(v);
       else if (e.code === 'KeyB') onBuild();
       else if (e.code === 'KeyP') onPractice();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  const [count, setCount] = useState<{in: number; out: number} | null>(null);
+  useEffect(() => {
+    let fresh = false;
+    try {
+      fresh = !localStorage.getItem('nightraid.counted');
+      localStorage.setItem('nightraid.counted', '1');
+    } catch { /* storage blocked: not counted */ }
+    void api<{in: number; out: number}>('/api/visit', {fresh}).then(setCount, () => {});
+  }, []);
 
   const open = vaults.filter((v) => v.open);
   const fallen = vaults.filter((v) => !v.open && v.crackedBy);
@@ -210,6 +220,12 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link,
       {me && (
         <p className="absolute top-4 right-5 text-base font-bold drop-shadow-lg">
           {short(me)} <span className="ml-2 text-xl text-amber-300">{balance === null ? 'Balance unavailable' : `$${Number(usdc(balance)).toFixed(2)} TUSD`}</span>
+        </p>
+      )}
+      {count && !vaultCode && (
+        <p className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-3 portrait:top-14 z-10 whitespace-nowrap rounded-full border border-amber-400/60 bg-black/70 px-5 py-1.5 font-bold uppercase tracking-wide">
+          <span className="text-amber-300">{count.in} Raiders are in</span>
+          <span className="text-white/60"> · {count.out} made it out</span>
         </p>
       )}
       <div className="max-w-xl h-full min-h-[520px] p-5 sm:px-10 sm:py-6 portrait:pt-[22vh] flex flex-col gap-3">
@@ -274,6 +290,7 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link,
                 const expired = v.raid && Date.now() / 1000 >= v.raid.deadline;
                 const mine = v.builder === me;
                 const [name, colour] = rank(v.stats.fails);
+                const locked = !mine && (v.needs ?? 0) > fallen.filter((f) => f.crackedBy === me).length;
                 return (
                   <article key={v.id} onMouseEnter={() => setSel(i)} onFocus={() => setSel(i)}
                     className={`${row} pl-3 border-l-2 ${i === sel ? 'border-l-amber-400 bg-gradient-to-r from-amber-400/15 to-transparent' : 'border-l-transparent'}`}>
@@ -287,8 +304,8 @@ export function PotPanel({vaultCode, onRaid, onClose, onBuild, onPractice, link,
                     ) : v.raid ? <span className="text-rose-400 font-bold">Someone is inside</span> : mine ? (
                       <button type="button" disabled={busy} className={pill} onClick={() => run(async () => void (await transact('close_vault', {vaultId: v.id})))}>Take pot back</button>
                     ) : (
-                      <button type="button" disabled={!me || busy || status !== 'ready' || short_of(v.fee)} onClick={() => void raid(v)}
-                        className="min-h-[44px] px-3 shrink-0 text-lg font-bold uppercase text-amber-300 disabled:opacity-40">{!me ? 'Sign in to raid' : short_of(v.fee) ? 'Not enough funds' : 'Raid [E]'}</button>
+                      <button type="button" disabled={!me || busy || status !== 'ready' || short_of(v.fee) || locked} onClick={() => void raid(v)}
+                        className="min-h-[44px] px-3 shrink-0 text-lg font-bold uppercase text-amber-300 disabled:opacity-40">{locked ? `🔒 Crack ${v.needs} first` : !me ? 'Sign in to raid' : short_of(v.fee) ? 'Not enough funds' : 'Raid [E]'}</button>
                     )}
                   </article>
                 );

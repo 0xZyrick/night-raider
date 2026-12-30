@@ -23,6 +23,7 @@ function local(op, k, ...a) {
   if (op === 'DEL' || op === 'GETDEL') delete db[k];
   if (op === 'HGETALL') out = Object.entries(item?.v ?? {}).flat();
   if (op === 'HGET') out = item?.v[a[0]] ?? null;
+  if (op === 'HINCRBY') { out = Number(item?.v[a[0]] ?? 0) + Number(a[1]); db[k] = {v: {...item?.v, [a[0]]: out}}; }
   if (op === 'HSET') db[k] = {v: {...item?.v, [a[0]]: a[1]}};
   if (op === 'SET' && !(a.includes('NX') && item)) {
     const ex = a.indexOf('EX');
